@@ -1,0 +1,444 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f3f5f2">
+  <title>Dashboard de performance | Modelo aberto</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f3f5f2;
+      --ink: #17211f;
+      --muted: #64716d;
+      --line: #d7dfda;
+      --panel: #fff;
+      --green: #176f56;
+      --green-soft: #dff3e9;
+      --coral: #c34f3e;
+      --coral-soft: #fae7e1;
+      --yellow: #f0c84b;
+      --yellow-soft: #fff4cf;
+      --mono: "Cascadia Code", Consolas, monospace;
+      --sans: "Bahnschrift", "Trebuchet MS", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--paper);
+      color: var(--ink);
+      font-family: var(--sans);
+      font-size: 15px;
+      line-height: 1.45;
+    }
+    button, input { font: inherit; }
+    .shell { max-width: 1280px; margin: 0 auto; padding: 28px 40px 56px; }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 20px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 700; }
+    .brand-mark {
+      display: grid;
+      width: 34px;
+      height: 34px;
+      place-items: center;
+      background: var(--ink);
+      color: var(--yellow);
+      font: 700 16px var(--mono);
+    }
+    .brand small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; }
+    .actions { display: flex; flex-wrap: wrap; gap: 9px; }
+    .button {
+      display: inline-flex;
+      min-height: 38px;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--ink);
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 650;
+    }
+    .button:hover { border-color: var(--green); }
+    .button.primary { background: var(--ink); border-color: var(--ink); color: white; }
+    .button svg { width: 16px; height: 16px; }
+    #file-input { display: none; }
+    .intro {
+      display: flex;
+      justify-content: space-between;
+      align-items: end;
+      gap: 24px;
+      padding: 32px 0 25px;
+    }
+    .eyebrow { color: var(--green); font: 700 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; }
+    h1 { margin: 6px 0 5px; font: 500 clamp(30px, 4vw, 45px)/1.08 Georgia, "Times New Roman", serif; letter-spacing: 0; }
+    .subtitle { margin: 0; color: var(--muted); }
+    .run-meta { min-width: 210px; padding-left: 18px; border-left: 2px solid var(--yellow); }
+    .run-meta span { display: block; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .run-meta strong { display: block; margin-top: 3px; font: 600 13px var(--mono); overflow-wrap: anywhere; }
+    .notice {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding: 14px 16px;
+      border: 1px solid #e8cc72;
+      background: var(--yellow-soft);
+    }
+    .notice-icon { flex: 0 0 auto; font: 800 17px var(--mono); }
+    .notice strong { display: block; margin-bottom: 2px; font-size: 13px; }
+    .notice p { margin: 0; color: #574a24; font-size: 13px; }
+    .metrics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .metric-card, .panel { border: 1px solid var(--line); background: var(--panel); }
+    .metric-card { min-height: 132px; padding: 17px 18px; }
+    .metric-label { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--muted); font-size: 12px; }
+    .metric-value { margin-top: 15px; font: 600 32px/1 var(--mono); letter-spacing: 0; }
+    .metric-foot { margin-top: 9px; color: var(--muted); font-size: 12px; }
+    .metric-card.good .metric-value { color: var(--green); }
+    .metric-card.alert .metric-value { color: var(--coral); }
+    .content-grid { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(290px, .85fr); gap: 12px; margin-top: 12px; }
+    .panel { padding: 20px; }
+    .panel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 17px; }
+    h2 { margin: 0; font: 600 19px Georgia, "Times New Roman", serif; }
+    .panel-head span { color: var(--muted); font-size: 11px; }
+    .chart { display: grid; gap: 14px; }
+    .bar-row { display: grid; grid-template-columns: 72px 1fr 86px; align-items: center; gap: 11px; font-size: 12px; }
+    .bar-label { color: var(--muted); }
+    .bar-track { position: relative; height: 12px; background: #e9eeeb; }
+    .bar-fill { height: 100%; min-width: 2px; background: var(--green); transition: width .35s ease; }
+    .bar-fill.max { background: var(--yellow); }
+    .bar-track::after {
+      position: absolute;
+      top: -4px;
+      bottom: -4px;
+      left: var(--target-position, 80%);
+      border-left: 1px dashed var(--coral);
+      content: "";
+    }
+    .bar-value { text-align: right; font: 12px var(--mono); }
+    .axis { display: flex; justify-content: space-between; margin: 2px 97px 0 83px; color: var(--muted); font: 10px var(--mono); }
+    .legend { display: flex; gap: 17px; margin-top: 15px; color: var(--muted); font-size: 11px; }
+    .legend span { display: inline-flex; align-items: center; gap: 6px; }
+    .legend i { width: 9px; height: 9px; background: var(--green); }
+    .legend .target i { width: 0; height: 13px; border-left: 1px dashed var(--coral); background: none; }
+    .checks { display: grid; gap: 0; }
+    .check-row { display: flex; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid #edf0ed; font-size: 13px; }
+    .check-row:first-child { border-top: 0; padding-top: 0; }
+    .check-row span:first-child { color: var(--muted); }
+    .check-row strong { text-align: right; font-family: var(--mono); font-size: 12px; }
+    .status { display: inline-flex; align-items: center; gap: 6px; color: var(--green); font: 700 11px var(--mono); text-transform: uppercase; }
+    .status::before { width: 7px; height: 7px; border-radius: 50%; background: currentColor; content: ""; }
+    .status.warn { color: #9a6b00; }
+    .lower-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+    .table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .table th, .table td { padding: 9px 5px; border-top: 1px solid #edf0ed; text-align: left; }
+    .table th { color: var(--muted); font-weight: 500; }
+    .table td:last-child, .table th:last-child { text-align: right; font-family: var(--mono); }
+    .slo-row { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; padding: 11px 0; border-top: 1px solid #edf0ed; }
+    .slo-row:first-of-type { border-top: 0; }
+    .slo-row strong { display: block; font-size: 13px; }
+    .slo-row small { color: var(--muted); font-size: 11px; }
+    .slo-state { font: 700 10px var(--mono); text-transform: uppercase; }
+    .slo-state.pass { color: var(--green); }
+    .slo-state.review { color: #9a6b00; }
+    footer { display: flex; justify-content: space-between; gap: 16px; margin-top: 20px; color: var(--muted); font-size: 11px; }
+    footer code { font-family: var(--mono); }
+    @media (max-width: 850px) {
+      .shell { padding: 22px 22px 40px; }
+      .metrics-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .content-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 560px) {
+      .shell { padding: 16px 14px 30px; }
+      .topbar, .intro { align-items: flex-start; flex-direction: column; }
+      .topbar { gap: 14px; }
+      .intro { padding-top: 25px; }
+      .run-meta { padding-left: 12px; }
+      .metrics-grid, .lower-grid { grid-template-columns: 1fr; }
+      .metric-card { min-height: 112px; }
+      .metric-value { margin-top: 10px; }
+      .bar-row { grid-template-columns: 55px 1fr 77px; gap: 7px; }
+      .axis { margin-right: 84px; margin-left: 62px; }
+      footer { flex-direction: column; }
+      .actions { width: 100%; }
+      .button { flex: 1; }
+    }
+    @media print {
+      @page { size: A4; margin: 12mm; }
+      body { background: white; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+      .shell { max-width: none; padding: 0; }
+      .actions { display: none; }
+      .metric-card, .panel, .notice { break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-mark" aria-hidden="true">K6</span>
+        <div>Performance Lab<small>Relatório de execução</small></div>
+      </div>
+      <div class="actions">
+        <label class="button" for="file-input" title="Carregar outro resumo JSON">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 16V4m0 0L7 9m5-5 5 5M5 14v5h14v-5"/></svg>
+          Abrir resumo JSON
+        </label>
+        <input id="file-input" type="file" accept=".json,application/json">
+        <button class="button primary" id="print-button" title="Imprimir ou salvar como PDF">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 8V3h10v5M7 17H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-2M7 14h10v7H7z"/></svg>
+          Imprimir / PDF
+        </button>
+      </div>
+    </header>
+
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow">Execução de carga · K6</div>
+        <h1 id="page-title">Modelo aberto</h1>
+        <p class="subtitle">Resumo de latência, volume e validações da API.</p>
+      </div>
+      <div class="run-meta">
+        <span>Arquivo de origem</span>
+        <strong id="source-name">aberto.json</strong>
+        <span style="margin-top:8px">Data da execução</span>
+        <strong>Não informada no resumo</strong>
+      </div>
+    </section>
+
+    <aside class="notice" id="integrity-notice" role="status">
+      <span class="notice-icon" aria-hidden="true">!</span>
+      <div>
+        <strong>Inconsistência nos campos do relatório</strong>
+        <p>O resumo registra taxa de falha HTTP em 0%, mas também informa 1.183 falhas. Os valores observados e os marcadores de threshold divergem; confirme a saída original do K6 antes de considerar o resultado aprovado.</p>
+      </div>
+    </aside>
+
+    <section class="metrics-grid" aria-label="Indicadores principais">
+      <article class="metric-card good">
+        <div class="metric-label">Latência p95 <span class="status" id="latency-status">Dentro do SLO</span></div>
+        <div class="metric-value" id="p95-value">66,62 ms</div>
+        <div class="metric-foot" id="latency-foot">Meta: abaixo de 400 ms</div>
+      </article>
+      <article class="metric-card">
+        <div class="metric-label">Requisições HTTP</div>
+        <div class="metric-value" id="requests-value">1.183</div>
+        <div class="metric-foot" id="request-rate">38,26 req/s</div>
+      </article>
+      <article class="metric-card good">
+        <div class="metric-label">Checks aprovados <span class="status" id="checks-status">100%</span></div>
+        <div class="metric-value" id="checks-value">1.183 / 1.183</div>
+        <div class="metric-foot">SLO: acima de 99%</div>
+      </article>
+      <article class="metric-card alert">
+        <div class="metric-label">Iterações descartadas</div>
+        <div class="metric-value" id="dropped-value">10</div>
+        <div class="metric-foot" id="iteration-rate">591 iterações · 19,11/s</div>
+      </article>
+    </section>
+
+    <section class="content-grid">
+      <article class="panel">
+        <div class="panel-head"><h2>Distribuição de latência</h2><span>milissegundos · escala até 500 ms</span></div>
+        <div class="chart" id="latency-chart" role="img" aria-label="Gráfico de latência comparado com a meta de 400 milissegundos">
+          <div class="bar-row"><span class="bar-label">Mediana</span><div class="bar-track"><div class="bar-fill" style="width:4.5%"></div></div><span class="bar-value" id="median-bar-value">28,34 ms</span></div>
+          <div class="bar-row"><span class="bar-label">p90</span><div class="bar-track"><div class="bar-fill" style="width:10.2%"></div></div><span class="bar-value" id="p90-bar-value">63,79 ms</span></div>
+          <div class="bar-row"><span class="bar-label">p95</span><div class="bar-track"><div class="bar-fill" style="width:10.7%"></div></div><span class="bar-value" id="p95-bar-value">66,62 ms</span></div>
+          <div class="bar-row"><span class="bar-label">Máxima</span><div class="bar-track"><div class="bar-fill max" style="width:16.5%"></div></div><span class="bar-value" id="max-bar-value">103,22 ms</span></div>
+        </div>
+        <div class="axis"><span>0</span><span>250</span><span>500 ms</span></div>
+        <div class="legend"><span><i></i>Latência observada</span><span class="target"><i></i>Meta p95: 400 ms</span></div>
+      </article>
+
+      <article class="panel">
+        <div class="panel-head"><h2>Resultado dos SLOs</h2><span>avaliado pelos valores registrados</span></div>
+        <div class="checks">
+          <div class="check-row"><span>p95 &lt; 400 ms</span><strong class="status" id="slo-latency">Atendido</strong></div>
+          <div class="check-row"><span>Falha HTTP &lt; 1%</span><strong class="status warn" id="slo-http">Revisar</strong></div>
+          <div class="check-row"><span>Checks &gt; 99%</span><strong class="status" id="slo-checks">Atendido</strong></div>
+          <div class="check-row"><span>Erros de negócio &lt; 10</span><strong class="status" id="slo-business">Atendido</strong></div>
+        </div>
+      </article>
+    </section>
+
+    <section class="lower-grid">
+      <article class="panel">
+        <div class="panel-head"><h2>Perfil da execução</h2><span>métricas do resumo</span></div>
+        <table class="table">
+          <tbody>
+            <tr><th>Iterações concluídas</th><td id="table-iterations">591</td></tr>
+            <tr><th>Taxa de iterações</th><td id="table-iteration-rate">19,11 /s</td></tr>
+            <tr><th>VUs máximos observados</th><td id="table-vus">20</td></tr>
+            <tr><th>Erros de negócio</th><td id="table-business">0</td></tr>
+            <tr><th>Dados recebidos</th><td id="table-received">1,49 MB</td></tr>
+            <tr><th>Dados enviados</th><td id="table-sent">151,48 KB</td></tr>
+          </tbody>
+        </table>
+      </article>
+      <article class="panel">
+        <div class="panel-head"><h2>Integridade dos dados</h2><span>checagem de consistência</span></div>
+        <div class="slo-row"><div><strong>Taxa de falhas HTTP</strong><small id="failure-detail">Valor 0%; campo fails registra 1.183</small></div><span class="slo-state review" id="failure-integrity">Divergente</span></div>
+        <div class="slo-row"><div><strong>Marcadores de threshold</strong><small>Flags do resumo não correspondem aos valores</small></div><span class="slo-state review" id="threshold-integrity">Divergente</span></div>
+        <div class="slo-row"><div><strong>Credenciais</strong><small>setup_data não é exibido neste dashboard</small></div><span class="slo-state pass">Omitidas</span></div>
+      </article>
+    </section>
+
+    <footer>
+      <span>Fonte: resumo JSON do K6. Nenhuma série temporal foi inferida.</span>
+      <span>Gerado para <code id="footer-source">aberto.json</code></span>
+    </footer>
+  </main>
+
+  <script>
+    const initialReport = {
+      fileName: 'aberto.json',
+      scenario: 'Modelo aberto',
+      metrics: {
+        http_req_duration: { min: 0.4786, med: 28.3428, max: 103.2179, 'p(90)': 63.78604, 'p(95)': 66.61975, avg: 29.4972587489, thresholds: { 'p(95)<400': false } },
+        http_req_failed: { value: 0, passes: 0, fails: 1183, thresholds: { 'rate<0.01': false } },
+        http_reqs: { count: 1183, rate: 38.2561210764 },
+        iterations: { count: 591, rate: 19.1118914253 },
+        dropped_iterations: { count: 10, rate: 0.3233822576 },
+        checks: { value: 1, passes: 1183, fails: 0, thresholds: { 'rate>0.99': false } },
+        business_errors: { count: 0, thresholds: { 'count<10': false } },
+        vus_max: { value: 20 },
+        data_received: { count: 1486132, rate: 48058.8721 },
+        data_sent: { count: 151482, rate: 4898.6591 }
+      }
+    };
+
+    const number = (value, digits = 0) => Number.isFinite(value)
+      ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: digits, minimumFractionDigits: digits }).format(value)
+      : '—';
+    const bytes = (value) => value >= 1_000_000
+      ? `${number(value / 1_000_000, 2)} MB`
+      : `${number(value / 1_000, 2)} KB`;
+    const setText = (id, value) => { document.getElementById(id).textContent = value; };
+    const setStatus = (id, passed, passText = 'Atendido') => {
+      const element = document.getElementById(id);
+      element.textContent = passed ? passText : 'Não atendido';
+      element.classList.toggle('warn', !passed);
+    };
+
+    function render(report) {
+      const metrics = report.metrics || {};
+      const duration = metrics.http_req_duration || {};
+      const failures = metrics.http_req_failed || {};
+      const checks = metrics.checks || {};
+      const requests = metrics.http_reqs || {};
+      const iterations = metrics.iterations || {};
+      const dropped = metrics.dropped_iterations || {};
+      const business = metrics.business_errors || {};
+      const p95 = duration['p(95)'];
+      const p90 = duration['p(90)'];
+      const median = duration.med;
+      const max = duration.max;
+      const checkTotal = (checks.passes || 0) + (checks.fails || 0);
+      const checkRate = checkTotal ? checks.passes / checkTotal : (checks.value ?? NaN);
+      const failTotal = (failures.passes || 0) + (failures.fails || 0);
+      const failureRate = failures.value;
+      const failureConflict = failTotal > 0 && Number.isFinite(failureRate) &&
+        Math.abs(failureRate - failures.fails / failTotal) > 0.000001;
+      const latencyPass = Number.isFinite(p95) && p95 < 400;
+      const checksPass = Number.isFinite(checkRate) && checkRate > 0.99;
+      const businessCount = business.count;
+      const businessPass = Number.isFinite(businessCount) && businessCount < 10;
+      const failedRequests = Number.isFinite(failureRate) && requests.count
+        ? failureRate * requests.count
+        : failures.fails;
+      const thresholdConflict = [duration, failures, checks, business].some((metric) =>
+        metric.thresholds && Object.values(metric.thresholds).includes(false));
+      const name = report.fileName || 'resumo carregado';
+
+      setText('page-title', report.scenario || 'Execução de teste');
+      setText('source-name', name);
+      setText('footer-source', name);
+      setText('p95-value', Number.isFinite(p95) ? `${number(p95, 2)} ms` : '—');
+      setText('latency-foot', Number.isFinite(p95) ? `Meta: abaixo de 400 ms · ${number(p95 / 400 * 100, 1)}% do limite` : 'Meta: abaixo de 400 ms');
+      setText('requests-value', number(requests.count));
+      setText('request-rate', `${number(requests.rate, 2)} req/s`);
+      setText('checks-value', `${number(checks.passes)} / ${number(checkTotal)}`);
+      setText('checks-status', Number.isFinite(checkRate) ? `${number(checkRate * 100, 1)}%` : 'Sem dados');
+      setText('dropped-value', number(dropped.count));
+      setText('iteration-rate', `${number(iterations.count)} iterações · ${number(iterations.rate, 2)}/s`);
+      setText('median-bar-value', Number.isFinite(median) ? `${number(median, 2)} ms` : '—');
+      setText('p90-bar-value', Number.isFinite(p90) ? `${number(p90, 2)} ms` : '—');
+      setText('p95-bar-value', Number.isFinite(p95) ? `${number(p95, 2)} ms` : '—');
+      setText('max-bar-value', Number.isFinite(max) ? `${number(max, 2)} ms` : '—');
+      setText('table-iterations', number(iterations.count));
+      setText('table-iteration-rate', `${number(iterations.rate, 2)} /s`);
+      setText('table-vus', number(metrics.vus_max?.value));
+      setText('table-business', number(businessCount));
+      setText('table-received', Number.isFinite(metrics.data_received?.count) ? bytes(metrics.data_received.count) : '—');
+      setText('table-sent', Number.isFinite(metrics.data_sent?.count) ? bytes(metrics.data_sent.count) : '—');
+
+      const chartScale = Math.max(500, Number.isFinite(max) ? max * 1.08 : 500);
+      document.querySelector('.chart').style.setProperty('--target-position', `${Math.min(400 / chartScale * 100, 100)}%`);
+      [['median', median], ['p90', p90], ['p95', p95], ['max', max]].forEach(([key, value]) => {
+        const fill = document.querySelector(`#${key === 'median' ? 'median-bar-value' : key === 'p90' ? 'p90-bar-value' : key === 'p95' ? 'p95-bar-value' : 'max-bar-value'}`).closest('.bar-row').querySelector('.bar-fill');
+        fill.style.width = `${Number.isFinite(value) ? Math.min(value / chartScale * 100, 100) : 0}%`;
+      });
+      document.querySelector('.axis').lastElementChild.textContent = `${number(chartScale, 0)} ms`;
+
+      setStatus('latency-status', latencyPass, 'Dentro do SLO');
+      setStatus('slo-latency', latencyPass);
+      setStatus('slo-checks', checksPass);
+      setStatus('slo-business', businessPass);
+      const httpPass = Number.isFinite(failureRate) && failureRate < 0.01 && !failureConflict;
+      if (failureConflict) {
+        setText('slo-http', 'Revisar');
+        document.getElementById('slo-http').className = 'status warn';
+      } else {
+        setStatus('slo-http', httpPass);
+      }
+
+      const notice = document.getElementById('integrity-notice');
+      notice.hidden = !failureConflict && !thresholdConflict;
+      if (failureConflict) {
+        document.querySelector('#integrity-notice strong').textContent = 'Inconsistência nos campos do relatório';
+        document.querySelector('#integrity-notice p').textContent = `A taxa de falha HTTP registrada (${number(failureRate * 100, 2)}%) não corresponde às contagens de passes/fails (${number(failures.passes)} / ${number(failures.fails)}). Confirme a saída original do K6 antes de considerar o resultado aprovado.`;
+        setText('failure-detail', `Valor ${number(failureRate * 100, 2)}%; contagens: ${number(failures.passes)} / ${number(failures.fails)}`);
+        setText('failure-integrity', 'Divergente');
+        document.getElementById('failure-integrity').className = 'slo-state review';
+      } else {
+        setText('failure-detail', Number.isFinite(failureRate) ? `${number(failureRate * 100, 2)}% · ~${number(failedRequests)} falhas` : 'Taxa não disponível no resumo');
+        setText('failure-integrity', failureConflict ? 'Divergente' : 'Coerente');
+        document.getElementById('failure-integrity').className = `slo-state ${failureConflict ? 'review' : 'pass'}`;
+      }
+      setText('threshold-integrity', thresholdConflict ? 'Divergente' : 'Sem alerta');
+      document.getElementById('threshold-integrity').className = `slo-state ${thresholdConflict ? 'review' : 'pass'}`;
+      if (!failureConflict && thresholdConflict) {
+        document.querySelector('#integrity-notice strong').textContent = 'Marcadores de threshold inconsistentes';
+        document.querySelector('#integrity-notice p').textContent = 'Um ou mais marcadores do resumo indicam falha apesar dos valores registrados atenderem aos limites correspondentes. A avaliação exibida é recalculada a partir dos valores, não dos marcadores.';
+      }
+    }
+
+    document.getElementById('print-button').addEventListener('click', () => window.print());
+    document.getElementById('file-input').addEventListener('change', async (event) => {
+      const file = event.target.files?.[0];
+      if (!file) return;
+      try {
+        const report = JSON.parse(await file.text());
+        if (!report.metrics) throw new Error('O JSON não contém o objeto metrics.');
+        const baseName = file.name.replace(/\.json$/i, '');
+        const scenarios = { aberto: 'Modelo aberto', fechado: 'Modelo fechado', cadastro: 'Cadastro', bonus: 'Bônus' };
+        render({ ...report, fileName: file.name, scenario: scenarios[baseName.toLowerCase()] || 'Execução de teste' });
+      } catch (error) {
+        window.alert(`Não foi possível ler esse resumo: ${error.message}`);
+      }
+      event.target.value = '';
+    });
+
+    render(initialReport);
+  </script>
+</body>
+</html>

@@ -1,0 +1,5 @@
+- Testes de performance devem usar K6.
+- API alvo: E-commerce Performance Lab API em http://localhost:3000.
+- Preserve modularização em config, lib, scenarios e main.js.
+- Toda execução deve manter o SLO de http_req_duration p(95) abaixo de 400 ms.
+- Documente no README a aplicação de cada conceito solicitado.

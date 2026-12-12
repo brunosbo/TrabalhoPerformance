@@ -1,0 +1,11 @@
+{
+    "chat.agentSkillsLocations": {
+        ".context/skills": true
+    },
+    "chat.agentFilesLocations": {
+        ".context/agents": true
+    },
+    "chat.instructionsFilesLocations": {
+        ".context/docs": true
+    }
+}

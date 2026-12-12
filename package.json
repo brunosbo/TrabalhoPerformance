@@ -1,0 +1,12 @@
+{
+  "name": "ecommerce-k6-performance-tests",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "test": "k6 run main.js",
+    "test:fechado": "k6 run -e SCENARIO=fechado main.js",
+    "test:aberto": "k6 run -e SCENARIO=aberto main.js",
+    "test:cadastro": "k6 run -e SCENARIO=cadastro main.js",
+    "test:bonus": "k6 run -e SCENARIO=bonus main.js"
+  }
+}
